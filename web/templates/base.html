@@ -1,0 +1,58 @@
+{{define "head"}}
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Title}} · Gamma-IaaS demo</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+{{end}}
+
+{{define "header"}}
+<header class="topbar">
+  <a class="brand" href="/">Gamma<span>IaaS</span> <em>demo</em></a>
+  {{if .User}}
+  <nav class="topnav">
+    <a href="/">Каталог</a>
+  </nav>
+  <div class="usermenu">
+    <span class="chip" title="Текущий пользователь">{{.User.Name}}{{if .User.IsAdmin}} · admin{{end}}</span>
+    <button class="btn btn-ghost" id="logout-btn" type="button">Выйти</button>
+  </div>
+  {{end}}
+</header>
+{{end}}
+
+{{define "footer"}}
+<script src="/static/app.js"></script>
+</body>
+</html>
+{{end}}
+
+{{define "service_card"}}
+<article class="card {{if .Access.CanManage}}card-own{{else}}card-foreign{{end}}" data-service-id="{{.ID}}">
+  <div class="card-top">
+    <a class="card-title" href="/services/{{.ID}}">{{.Name}}</a>
+    <span class="badge status-{{.Status}}">{{.Status}}</span>
+  </div>
+  <p class="card-desc">{{.Description}}</p>
+  <div class="card-meta">
+    <span class="badge {{if .IsOwn}}badge-own{{else}}badge-foreign{{end}}">{{if .IsOwn}}моя группа{{else}}чужая группа{{end}}</span>
+    {{if not .Access.CanManage}}<span class="badge badge-muted">только просмотр</span>{{end}}
+    {{if .ProtoFiles}}<span class="badge badge-muted">gRPC</span>{{end}}
+  </div>
+  <div class="card-actions">
+    {{if .Access.CanManage}}
+      <a class="btn btn-primary btn-sm" href="/services/{{.ID}}">Открыть</a>
+      <a class="btn btn-soft btn-sm" href="/services/{{.ID}}#etcd">etcd</a>
+      <a class="btn btn-soft btn-sm" href="/services/{{.ID}}#resources">Ресурсы</a>
+      <a class="btn btn-soft btn-sm" href="/services/{{.ID}}#logs">Логи</a>
+    {{else}}
+      <a class="btn btn-soft btn-sm" href="/services/{{.ID}}">Карточка</a>
+    {{end}}
+  </div>
+</article>
+{{end}}

@@ -1,0 +1,32 @@
+{{template "head" .}}
+<main class="login-wrap">
+  <div class="login-card">
+    <div class="brand big">Gamma<span>IaaS</span> <em>demo</em></div>
+    <p class="muted">Демо-портал внутренней платформы инфраструктуры: сервисы, ресурсы, etcd и ИИ-помощник.</p>
+
+    <form id="login-form" autocomplete="off">
+      <label class="field">
+        <span>Логин</span>
+        <input id="login" name="login" type="text" placeholder="например, dev-billing" required autofocus>
+      </label>
+      <label class="field">
+        <span>Пароль</span>
+        <input id="password" name="password" type="password" value="demo" required>
+      </label>
+      <button class="btn btn-primary btn-block" type="submit">Войти</button>
+      <div class="error" id="login-error" role="alert"></div>
+    </form>
+
+    <div class="demo-accounts">
+      <div class="muted small">Быстрый вход в демо-аккаунты (пароль <code>demo</code>):</div>
+      <div class="quick-login">
+        <button class="btn btn-soft" type="button" data-login="admin">admin</button>
+        <button class="btn btn-soft" type="button" data-login="lead-billing">lead-billing</button>
+        <button class="btn btn-soft" type="button" data-login="dev-billing">dev-billing</button>
+        <button class="btn btn-soft" type="button" data-login="lead-trading">lead-trading</button>
+        <button class="btn btn-soft" type="button" data-login="dev-trading">dev-trading</button>
+      </div>
+    </div>
+  </div>
+</main>
+{{template "footer" .}}

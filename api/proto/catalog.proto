@@ -1,0 +1,57 @@
+// CatalogService — каталог сервисов Gamma-IaaS demo (gRPC).
+syntax = "proto3";
+
+package gamma.v1;
+option go_package = "gamma-iaas/api/proto;gammav1";
+
+service CatalogService {
+  rpc ListServices(ListServicesRequest) returns (ListServicesResponse);
+  rpc GetService(GetServiceRequest) returns (Service);
+}
+
+message ListServicesRequest {
+  string group_id = 1; // опциональный фильтр по группе
+}
+
+message ListServicesResponse {
+  repeated Service services = 1;
+}
+
+message GetServiceRequest {
+  string id = 1;
+}
+
+message Service {
+  string id = 1;
+  string group_id = 2;
+  string group_name = 3;
+  string name = 4;
+  string slug = 5;
+  string description = 6;
+  string status = 7;
+  string docs_url = 8;
+  string grafana_url = 9;
+  repeated string proto_files = 10;
+  bool is_own = 11;
+  bool can_manage = 12;
+  string etcd_prefix = 13;
+  string repo_url = 14;
+  repeated Resource resources = 15;
+  repeated Pod pods = 16;
+}
+
+message Resource {
+  string id = 1;
+  string type = 2;
+  string name = 3;
+  string status = 4;
+}
+
+message Pod {
+  string id = 1;
+  string name = 2;
+  string namespace = 3;
+  string status = 4;
+  string image = 5;
+  int32 restarts = 6;
+}

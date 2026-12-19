@@ -1,0 +1,32 @@
+// Billing Worker — контракт воркера фоновой обработки (внутренний gRPC).
+syntax = "proto3";
+
+package gamma.billing.v1;
+option go_package = "gamma-iaas/proto-examples/billing;billingv1";
+
+service BillingWorker {
+  rpc RunJob(RunJobRequest) returns (RunJobResponse);
+  rpc GetJobStatus(GetJobStatusRequest) returns (JobStatus);
+}
+
+message RunJobRequest {
+  string job_type = 1;   // close-period | retry-payments | send-reminders
+  string payload_json = 2;
+  string idempotency_key = 3;
+}
+
+message RunJobResponse {
+  string job_id = 1;
+  string status = 2;     // accepted | running | done | failed
+}
+
+message GetJobStatusRequest {
+  string job_id = 1;
+}
+
+message JobStatus {
+  string job_id = 1;
+  string status = 2;
+  string error = 3;
+  int64 updated_at_unix = 4;
+}

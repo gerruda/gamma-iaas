@@ -1,0 +1,33 @@
+{{template "head" .}}
+{{template "header" .}}
+<main class="container">
+  <section class="hero">
+    <div>
+      <h1>Каталог сервисов</h1>
+      <p class="muted">Сводка по сервисам и группам. Свои сервисы — управление в один клик; чужие — только просмотр основной карточки.</p>
+    </div>
+    <div class="hero-actions">
+      <button class="btn btn-soft" id="tour-btn" type="button">Обучающий тур</button>
+    </div>
+  </section>
+
+  {{range .Groups}}
+  <section class="group-block">
+    <div class="group-head">
+      <h2>{{.Name}}</h2>
+      {{if .CanManage}}<span class="badge badge-own">моя группа</span>{{else}}<span class="badge badge-foreign">только просмотр</span>{{end}}
+      <span class="muted small">{{len .Services}} серв.</span>
+    </div>
+    {{if .Services}}
+    <div class="cards">
+      {{range .Services}}{{template "service_card" .}}{{end}}
+    </div>
+    {{else}}
+    <p class="muted small">В этой группе пока нет сервисов.</p>
+    {{end}}
+  </section>
+  {{else}}
+  <p class="muted">Нет доступных групп.</p>
+  {{end}}
+</main>
+{{template "footer" .}}

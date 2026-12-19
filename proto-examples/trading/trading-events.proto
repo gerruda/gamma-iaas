@@ -1,0 +1,16 @@
+// Trading Events — асинхронные события матчинга (Kafka-топик trading.events.v1).
+syntax = "proto3";
+
+package gamma.trading.v1;
+option go_package = "gamma-iaas/proto-examples/trading;tradingv1";
+
+message TradeEvent {
+  string event_id = 1;
+  string event_type = 2;   // order.accepted | order.filled | order.cancelled | trade.executed
+  string order_id = 3;
+  string symbol = 4;
+  int64 price_minor = 5;
+  int64 quantity = 6;
+  int64 occurred_at_unix = 7;
+  bytes payload_json = 8;
+}

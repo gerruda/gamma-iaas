@@ -1,0 +1,43 @@
+---
+# Ansible-playbook шага bootstrap для демо workflow провижининга.
+# Запускается локально runner'ом (internal/ansible) или вручную:
+#   ansible-playbook -i localhost, -c local ansible/bootstrap.yml \
+#     -e service=billing-api -e service_ip=10.10.0.5 -e cpu=2 -e ram=4
+- name: Gamma-IaaS demo bootstrap
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    service: "{{ service | default('demo') }}"
+    service_ip: "{{ service_ip | default('127.0.0.1') }}"
+    cpu: "{{ cpu | default(2) }}"
+    ram: "{{ ram | default(4) }}"
+    operation_id: "{{ operation_id | default('op-manual') }}"
+    base_dir: "{{ base_dir | default('/tmp/gamma') }}"
+  tasks:
+    - name: Создать каталог сервиса
+      ansible.builtin.file:
+        path: "{{ base_dir }}/{{ service }}"
+        state: directory
+        mode: "0755"
+
+    - name: Сгенерировать конфигурацию сервиса
+      ansible.builtin.copy:
+        dest: "{{ base_dir }}/{{ service }}/config.yml"
+        content: |
+          service: {{ service }}
+          address: {{ service_ip }}
+          cpu: {{ cpu }}
+          ram: {{ ram }}
+          operation_id: {{ operation_id }}
+        mode: "0644"
+
+    - name: Отметить успешный bootstrap
+      ansible.builtin.copy:
+        dest: "{{ base_dir }}/{{ service }}/bootstrap.ok"
+        content: "ok\n"
+        mode: "0644"
+
+    - name: Показать результат
+      ansible.builtin.debug:
+        msg: "VM {{ service }} подготовлена: {{ service_ip }} (cpu={{ cpu }}, ram={{ ram }})"

@@ -1,0 +1,40 @@
+// Trading Matching — синхронный контракт матчинга заявок.
+syntax = "proto3";
+
+package gamma.trading.v1;
+option go_package = "gamma-iaas/proto-examples/trading;tradingv1";
+
+service TradingMatching {
+  rpc SubmitOrder(SubmitOrderRequest) returns (Order);
+  rpc GetOrder(GetOrderRequest) returns (Order);
+  rpc CancelOrder(CancelOrderRequest) returns (Order);
+}
+
+message Order {
+  string id = 1;
+  string symbol = 2;        // например SBER
+  string side = 3;          // buy | sell
+  string type = 4;          // limit | market
+  int64 price_minor = 5;    // цена в минимальных единицах
+  int64 quantity = 6;
+  string status = 7;        // new | partially_filled | filled | cancelled
+  int64 created_at_unix = 8;
+}
+
+message SubmitOrderRequest {
+  string account_id = 1;
+  string symbol = 2;
+  string side = 3;
+  string type = 4;
+  int64 price_minor = 5;
+  int64 quantity = 6;
+  string idempotency_key = 7;
+}
+
+message GetOrderRequest {
+  string id = 1;
+}
+
+message CancelOrderRequest {
+  string id = 1;
+}

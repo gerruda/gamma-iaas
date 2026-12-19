@@ -1,0 +1,47 @@
+// OperationsService — долгие операции провижининга (gRPC).
+syntax = "proto3";
+
+package gamma.v1;
+option go_package = "gamma-iaas/api/proto;gammav1";
+
+service OperationsService {
+  rpc GetOperation(GetOperationRequest) returns (Operation);
+  rpc ListOperations(ListOperationsRequest) returns (ListOperationsResponse);
+  rpc RetryOperation(RetryOperationRequest) returns (Operation);
+}
+
+message GetOperationRequest {
+  string id = 1;
+}
+
+message ListOperationsRequest {
+  string group_id = 1;
+}
+
+message ListOperationsResponse {
+  repeated Operation operations = 1;
+}
+
+message RetryOperationRequest {
+  string id = 1;
+}
+
+message Operation {
+  string id = 1;
+  string idempotency_key = 2;
+  string group_id = 3;
+  string service_id = 4;
+  string type = 5;
+  string status = 6;
+  repeated OperationStep steps = 7;
+  string error = 8;
+  string result_json = 9;
+  int64 created_at_unix = 10;
+  int64 updated_at_unix = 11;
+}
+
+message OperationStep {
+  string name = 1;
+  string status = 2;
+  string message = 3;
+}

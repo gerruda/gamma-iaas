@@ -1,0 +1,123 @@
+{{template "head" .}}
+{{template "header" .}}
+<main class="container">
+  <a class="backlink" href="/">← Каталог</a>
+
+  <section class="service-head">
+    <div>
+      <h1>{{.Service.Name}} {{if not .Service.IsOwn}}<span class="badge badge-foreign">чужая группа</span>{{end}}</h1>
+      <p class="muted">{{.Service.GroupName}} · <span class="badge status-{{.Service.Status}}">{{.Service.Status}}</span></p>
+    </div>
+    <div class="service-links">
+      {{if .Service.DocsURL}}<a class="btn btn-soft" href="{{.Service.DocsURL}}" target="_blank" rel="noopener">Документация</a>{{end}}
+      {{if .Service.GrafanaURL}}<a class="btn btn-soft" href="{{.Service.GrafanaURL}}" target="_blank" rel="noopener">Grafana</a>{{end}}
+      {{if .Service.RepoURL}}<a class="btn btn-soft" href="{{.Service.RepoURL}}" target="_blank" rel="noopener">Репозиторий</a>{{end}}
+    </div>
+  </section>
+
+  <p class="service-desc">{{.Service.Description}}</p>
+
+  {{if not .Service.Access.CanManage}}
+  <div class="banner banner-info">
+    Это сервис чужой группы — доступен только просмотр основной карточки. Управление (etcd, ресурсы, логи, заказ) недоступно.
+  </div>
+  {{end}}
+
+  <div class="service-grid">
+    {{if .Service.Access.CanViewFull}}
+    <section class="panel" id="resources">
+      <div class="panel-head"><h3>Ресурсы</h3>
+        <button class="btn btn-soft btn-sm" type="button" id="order-resource-btn">+ Заказать ресурс</button>
+      </div>
+      {{if .Service.Resources}}
+      <table class="table">
+        <thead><tr><th>Тип</th><th>Имя</th><th>Статус</th></tr></thead>
+        <tbody>
+        {{range .Service.Resources}}
+          <tr><td><span class="tag">{{.Type}}</span></td><td>{{.Name}}</td><td>{{.Status}}</td></tr>
+        {{end}}
+        </tbody>
+      </table>
+      {{else}}
+      <p class="muted small">Ресурсов пока нет.</p>
+      {{end}}
+    </section>
+
+    <section class="panel" id="logs">
+      <div class="panel-head"><h3>Поды и логи</h3></div>
+      {{if .Service.Pods}}
+      <table class="table">
+        <thead><tr><th>Под</th><th>Статус</th><th>Образ</th><th></th></tr></thead>
+        <tbody>
+        {{range .Service.Pods}}
+          <tr>
+            <td><code>{{.Name}}</code></td>
+            <td><span class="badge status-{{.Status}}">{{.Status}}</span></td>
+            <td class="small">{{.Image}}</td>
+            <td><button class="btn btn-soft btn-sm" type="button" data-pod-logs="{{.ID}}">Логи</button></td>
+          </tr>
+        {{end}}
+        </tbody>
+      </table>
+      <div id="pod-logs" class="logs-box" hidden></div>
+      {{else}}
+      <p class="muted small">Подов нет.</p>
+      {{end}}
+    </section>
+
+    <section class="panel" id="operations">
+      <div class="panel-head"><h3>Операции сервиса</h3></div>
+      <div id="operations-root">
+        <p class="muted small">Загрузка операций…</p>
+      </div>
+    </section>
+
+    <section class="panel" id="etcd">
+      <div class="panel-head"><h3>etcd — настройки сервиса</h3></div>
+      <div id="etcd-root" data-service-id="{{.Service.ID}}">
+        <p class="muted small">Загрузка настроек…</p>
+      </div>
+    </section>
+
+    <section class="panel panel-ai" id="ai" data-group-id="{{.Service.GroupID}}">
+      <div class="panel-head"><h3>ИИ-помощник</h3></div>
+      <div class="ai-chat" id="ai-chat">
+        <div class="ai-log" id="ai-log">
+          <div class="ai-msg ai-msg-bot">Опишите, что нужно: «нужен новый сервис с постгресом» или «добавь сервису memcached».</div>
+        </div>
+        <form class="ai-form" id="ai-form">
+          <input id="ai-input" type="text" placeholder="Например: нужен новый сервис с постгресом" autocomplete="off">
+          <button class="btn btn-primary" type="submit">Отправить</button>
+        </form>
+        <div class="ai-presets">
+          <button class="btn btn-soft btn-sm" type="button" data-ai-preset="нужен новый сервис с постгресом">+ сервис с Postgres</button>
+          <button class="btn btn-soft btn-sm" type="button" data-ai-preset="добавь memcached">+ memcached</button>
+          <button class="btn btn-soft btn-sm" type="button" data-ai-preset="добавь redis">+ Redis</button>
+        </div>
+      </div>
+    </section>
+    {{end}}
+
+    <section class="panel">
+      <div class="panel-head"><h3>gRPC / proto-контракт</h3></div>
+      {{if .Service.ProtoContracts}}
+      <div class="proto-contracts">
+        {{range .Service.ProtoContracts}}
+        <details class="proto-contract">
+          <summary><code>{{.Path}}</code></summary>
+          <pre class="proto-code">{{.Content}}</pre>
+        </details>
+        {{end}}
+      </div>
+      {{else if .Service.ProtoFiles}}
+      <ul class="proto-list">
+        {{range .Service.ProtoFiles}}<li><code>{{.}}</code></li>{{end}}
+      </ul>
+      {{else}}
+      <p class="muted small">Proto-контракты для этого сервиса не заданы.</p>
+      {{end}}
+      {{if .Service.EtcdPrefix}}<p class="muted small">etcd-префикс: <code>{{.Service.EtcdPrefix}}</code></p>{{end}}
+    </section>
+  </div>
+</main>
+{{template "footer" .}}

@@ -1,0 +1,22 @@
+// AiService — ИИ-помощник портала (gRPC).
+syntax = "proto3";
+
+package gamma.v1;
+option go_package = "gamma-iaas/api/proto;gammav1";
+
+service AiService {
+  rpc Chat(ChatRequest) returns (ChatResponse);
+}
+
+message ChatRequest {
+  string group_id = 1;
+  string message = 2;
+}
+
+message ChatResponse {
+  string reply = 1;
+  string action = 2;         // create_service | add_resource | info
+  string operation_id = 3;
+  string operation_status = 4;
+  string result_json = 5;
+}

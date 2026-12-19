@@ -1,0 +1,14 @@
+// Billing Events — асинхронные события биллинга (Kafka-топик billing.events.v1).
+syntax = "proto3";
+
+package gamma.billing.v1;
+option go_package = "gamma-iaas/proto-examples/billing;billingv1";
+
+message BillingEvent {
+  string event_id = 1;
+  string event_type = 2;   // invoice.created | invoice.paid | invoice.cancelled
+  string invoice_id = 3;
+  string account_id = 4;
+  int64 occurred_at_unix = 5;
+  bytes payload_json = 6;
+}

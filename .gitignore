@@ -1,0 +1,18 @@
+# build artifacts
+/bin/
+*.exe
+
+# local tooling (protoc etc.)
+/.tools/
+
+# local runtime data
+/data/
+.tmp/
+*.db
+*.sqlite
+
+# env
+.env
+
+# harness session state (not part of the project)
+.dsh/

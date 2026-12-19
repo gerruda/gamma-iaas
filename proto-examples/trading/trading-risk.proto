@@ -1,0 +1,35 @@
+// Trading Risk — контракт проверки лимитов и риска.
+syntax = "proto3";
+
+package gamma.trading.v1;
+option go_package = "gamma-iaas/proto-examples/trading;tradingv1";
+
+service TradingRisk {
+  rpc CheckOrder(CheckOrderRequest) returns (CheckOrderResponse);
+  rpc GetLimits(GetLimitsRequest) returns (Limits);
+}
+
+message CheckOrderRequest {
+  string account_id = 1;
+  string symbol = 2;
+  string side = 3;
+  int64 price_minor = 4;
+  int64 quantity = 5;
+}
+
+message CheckOrderResponse {
+  bool allowed = 1;
+  string reason = 2;        // insufficient_funds | limit_exceeded | ok
+  int64 remaining_limit_minor = 3;
+}
+
+message GetLimitsRequest {
+  string account_id = 1;
+}
+
+message Limits {
+  string account_id = 1;
+  int64 max_order_minor = 2;
+  int64 daily_limit_minor = 3;
+  int64 used_today_minor = 4;
+}

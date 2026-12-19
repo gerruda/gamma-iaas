@@ -1,0 +1,15 @@
+[Unit]
+Description=Gamma-IaaS demo portal
+After=network.target
+
+[Service]
+Type=simple
+User=gamma
+WorkingDirectory=/opt/gamma-iaas
+EnvironmentFile=/opt/gamma-iaas/.env
+ExecStart=/opt/gamma-iaas/bin/portal
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
