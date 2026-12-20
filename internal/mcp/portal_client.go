@@ -26,9 +26,9 @@ const (
 	maxErrorBody = 400
 	// maxResponseBody — предел размера читаемого ответа портала.
 	maxResponseBody = 8 << 20
-	// defaultHTTPTimeout — таймаут HTTP-клиента по умолчанию.
+	// defaultHTTPTimeout — per-request таймаут обычных запросов к порталу.
 	defaultHTTPTimeout = 15 * time.Second
-	// aiChatTimeout — таймаут запроса к ИИ-помощнику: агент ждёт завершения операции.
+	// aiChatTimeout — per-request таймаут ai_chat: агент ждёт завершения операции.
 	aiChatTimeout = 30 * time.Second
 )
 
@@ -57,6 +57,12 @@ type PortalClient struct {
 	user     string
 	password string
 	http     *http.Client
+
+	// reqTimeout — per-request таймаут обычных запросов; aiTimeout — для ai_chat.
+	// Хранятся отдельно от http.Client.Timeout, чтобы общий клиентский таймаут
+	// не обрезал длинный ai_chat (по умолчанию 15s / 30s).
+	reqTimeout time.Duration
+	aiTimeout  time.Duration
 }
 
 // NewPortalClient создаёт клиент портала.
@@ -75,14 +81,18 @@ func NewPortalClient(cfg Config) (*PortalClient, error) {
 	}
 	client := cfg.HTTPClient
 	if client == nil {
-		client = &http.Client{Timeout: defaultHTTPTimeout}
+		// Без глобального Timeout: таймауты задаются per-request в do()/AIChat,
+		// иначе http.Client.Timeout (15s) обрезал бы ai_chat (30s).
+		client = &http.Client{}
 	}
 	p := &PortalClient{
-		baseURL:  base,
-		session:  strings.TrimSpace(cfg.Session),
-		user:     strings.TrimSpace(cfg.User),
-		password: cfg.Password,
-		http:     client,
+		baseURL:    base,
+		session:    strings.TrimSpace(cfg.Session),
+		user:       strings.TrimSpace(cfg.User),
+		password:   cfg.Password,
+		http:       client,
+		reqTimeout: defaultHTTPTimeout,
+		aiTimeout:  aiChatTimeout,
 	}
 	if p.session != "" {
 		return p, nil
@@ -139,6 +149,12 @@ func (p *PortalClient) login(ctx context.Context) (string, error) {
 func (p *PortalClient) do(ctx context.Context, method, path string, query url.Values, body any, timeout time.Duration) ([]byte, error) {
 	if p.session == "" {
 		return nil, ErrNoSession
+	}
+	if timeout <= 0 {
+		timeout = p.reqTimeout
+		if timeout <= 0 {
+			timeout = defaultHTTPTimeout
+		}
 	}
 	target := p.baseURL + path
 	if len(query) > 0 {
@@ -275,5 +291,5 @@ func (p *PortalClient) AIChat(ctx context.Context, groupID, message string) ([]b
 		GroupID string `json:"group_id"`
 		Message string `json:"message"`
 	}{GroupID: groupID, Message: message}
-	return p.do(ctx, http.MethodPost, "/api/ai/chat", nil, body, aiChatTimeout)
+	return p.do(ctx, http.MethodPost, "/api/ai/chat", nil, body, p.aiTimeout)
 }

@@ -12,13 +12,16 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"io"
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/mark3labs/mcp-go/server"
@@ -60,7 +63,7 @@ func parseConfig(args []string, getenv func(string) string) (cliConfig, error) {
 
 // serveHTTP запускает Streamable HTTP MCP-сервер: endpoint /mcp, корень "/" —
 // служебная информация. WriteTimeout не задаём: транспорт может держать
-// долгоживущие потоки.
+// долгоживущие потоки. По SIGINT/SIGTERM выполняется graceful shutdown.
 func serveHTTP(addr string, srv *server.MCPServer) error {
 	httpSrv := &http.Server{
 		Addr:              addr,
@@ -68,11 +71,30 @@ func serveHTTP(addr string, srv *server.MCPServer) error {
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       120 * time.Second,
 	}
-	log.Printf("gamma-mcp: Streamable HTTP MCP на %s (endpoint http://<host>%s/mcp)", addr, addr)
-	if err := httpSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-		return err
+	display := addr
+	if strings.HasPrefix(addr, ":") {
+		display = "127.0.0.1" + addr
 	}
-	return nil
+	log.Printf("gamma-mcp: Streamable HTTP MCP на %s (endpoint http://%s/mcp)", addr, display)
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	errCh := make(chan error, 1)
+	go func() { errCh <- httpSrv.ListenAndServe() }()
+	select {
+	case err := <-errCh:
+		if err != nil && !errors.Is(err, http.ErrServerClosed) {
+			return err
+		}
+		return nil
+	case <-ctx.Done():
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := httpSrv.Shutdown(shutdownCtx); err != nil {
+			return err
+		}
+		return nil
+	}
 }
 
 func main() {
