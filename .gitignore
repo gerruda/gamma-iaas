@@ -16,3 +16,9 @@
 
 # harness session state (not part of the project)
 .dsh/
+
+# local secrets (keys/tokens; never commit)
+.secrets/
+*.pem
+*.key
+id_ed25519*

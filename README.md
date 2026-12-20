@@ -76,6 +76,9 @@ go run ./cmd/portal
   интент → план → операция → отчёт с адресом и ручками.
 - **gRPC** (`CatalogService`, `OperationsService`, `AiService`) + reflection (grpcurl)
   и **REST** на одном бинаре.
+- **MCP-сервер** (`cmd/gamma-mcp`): 10 tools + ресурсы-карточки, stdio и Streamable
+  HTTP (`/mcp`), тот же RBAC/квоты через REST API — для Claude Desktop/Cursor и др.
+  ([`docs/10-mcp.md`](docs/10-mcp.md)).
 - **Обучающий тур** (onboarding) — интерактивный сценарий знакомства с порталом.
 - **Наблюдаемость**: Prometheus `/metrics` (HTTP-метрики, операции по типам/статусам),
   ссылки на Grafana/доки в карточках, аудит действий.
@@ -98,7 +101,8 @@ go run ./cmd/portal
 
 Модули: `internal/store` (контракт+memory), `internal/etcdx`, `internal/settings`,
 `internal/workflow`, `internal/llm`, `internal/agent`, `internal/server`,
-`internal/onboarding`, `internal/metrics`, `internal/ansible`.
+`internal/onboarding`, `internal/metrics`, `internal/ansible`, `internal/mcp`
+(+ отдельный бинарь `cmd/gamma-mcp`).
 
 Подробнее:
 - [`docs/01-архитектура.md`](docs/01-архитектура.md)
@@ -110,6 +114,7 @@ go run ./cmd/portal
 - [`docs/07-как-мокаются-kafka-temporal-k8s.md`](docs/07-как-мокаются-kafka-temporal-k8s.md)
 - [`docs/08-запуск-и-демо.md`](docs/08-запуск-и-демо.md)
 - [`docs/09-процесс-разработки.md`](docs/09-процесс-разработки.md)
+- [`docs/10-mcp.md`](docs/10-mcp.md)
 
 ## REST API (кратко)
 
@@ -144,6 +149,23 @@ SID=$(awk '/gamma_session/{print $7}' .cookie)
 grpcurl -plaintext localhost:50051 list
 grpcurl -plaintext -H "x-session-id: $SID" localhost:50051 gamma.v1.CatalogService/ListServices
 ```
+
+## MCP-сервер (для AI-клиентов)
+
+`gamma-mcp` — тонкий MCP-слой над REST API портала (тот же RBAC/квоты/валидация):
+
+```bash
+go build -o bin/gamma-mcp ./cmd/gamma-mcp
+# stdio (Claude Desktop / Cursor)
+GAMMA_BASE_URL=http://127.0.0.1:8080 GAMMA_USER=dev-billing GAMMA_PASSWORD=demo ./bin/gamma-mcp
+# Streamable HTTP → http://<host>:8090/mcp
+GAMMA_BASE_URL=http://127.0.0.1:8080 GAMMA_USER=dev-billing GAMMA_PASSWORD=demo ./bin/gamma-mcp --http :8090
+```
+
+10 tools (`list_services`, `get_service`, `get_etcd_settings`, `set_etcd_setting`,
+`order_resource`, `list_operations`, `get_operation`, `retry_operation`,
+`get_pod_logs`, `ai_chat`) и ресурсы `gamma://services`, `gamma://services/{id}`.
+Подробности и пример конфига — [`docs/10-mcp.md`](docs/10-mcp.md).
 
 ## Тесты и разработка
 
