@@ -46,6 +46,13 @@ func decodeRequest(op domain.Operation) (Request, error) {
 	if req.Type == TypeCreateService && req.Service == nil {
 		return Request{}, errors.New("в запросе create_service отсутствует Service")
 	}
+	// Повторная проверка allowlist типов при возобновлении (Run/Retry): старые
+	// или подменённые Params не должны протаскивать неизвестные типы ресурсов.
+	for i, spec := range req.Resources {
+		if spec.Type == "" || !isKnownResourceType(spec.Type) {
+			return Request{}, fmt.Errorf("workflow: ресурс #%d: неизвестный тип %q", i+1, spec.Type)
+		}
+	}
 	return req, nil
 }
 

@@ -28,24 +28,31 @@ const (
 	maxMessageRunes = 4000
 	// maxServiceNameRunes — максимум символов в имени сервиса из Intent.
 	maxServiceNameRunes = 64
+	// maxResourceNameRunes — максимум символов в имени ресурса из Intent.
+	maxResourceNameRunes = 64
 	// maxResourcesPerRequest — максимум ресурсов в одном запросе.
 	maxResourcesPerRequest = 10
 )
 
-// sanitizeServiceName нормализует имя сервиса из ответа LLM: убирает управляющие
-// символы, схлопывает пробелы и ограничивает длину. Пустая строка → "".
-func sanitizeServiceName(s string) string {
+// sanitizeDisplayName нормализует имя из ответа LLM: убирает управляющие
+// символы (C0, DEL, C1), схлопывает пробелы и ограничивает длину.
+func sanitizeDisplayName(s string, maxRunes int) string {
 	s = strings.Map(func(r rune) rune {
-		if r < 0x20 || r == 0x7f {
+		if r < 0x20 || r == 0x7f || (r >= 0x80 && r <= 0x9f) {
 			return ' '
 		}
 		return r
 	}, s)
 	s = strings.Join(strings.Fields(s), " ")
-	if utf8.RuneCountInString(s) > maxServiceNameRunes {
-		s = string([]rune(s)[:maxServiceNameRunes])
+	if maxRunes > 0 && utf8.RuneCountInString(s) > maxRunes {
+		s = string([]rune(s)[:maxRunes])
 	}
 	return strings.TrimSpace(s)
+}
+
+// sanitizeServiceName — имя сервиса из Intent (очистка + лимит).
+func sanitizeServiceName(s string) string {
+	return sanitizeDisplayName(s, maxServiceNameRunes)
 }
 
 const (
@@ -136,11 +143,11 @@ func (a *Agent) Handle(ctx context.Context, user domain.User, ms []domain.Member
 	if err := ctx.Err(); err != nil {
 		return Result{}, err
 	}
-	if utf8.RuneCountInString(message) > maxMessageRunes {
-		return Result{}, fmt.Errorf("agent: сообщение слишком длинное (максимум %d символов)", maxMessageRunes)
-	}
 	if !user.IsAdmin && !auth.IsMember(ms, groupID) {
 		return Result{}, fmt.Errorf("%w: пользователь %s не состоит в группе %s", ErrForbidden, user.Login, groupID)
+	}
+	if utf8.RuneCountInString(message) > maxMessageRunes {
+		return Result{}, fmt.Errorf("agent: сообщение слишком длинное (максимум %d символов)", maxMessageRunes)
 	}
 	group, err := a.store.GetGroup(groupID)
 	if err != nil {
@@ -434,7 +441,7 @@ func buildResources(slug string, in []llm.ResourceRequest) []workflow.ResourceSp
 		if rt == "" {
 			continue
 		}
-		name := strings.TrimSpace(r.Name)
+		name := sanitizeDisplayName(r.Name, maxResourceNameRunes)
 		if name == "" {
 			name = defaultResourceName(slug, rt)
 		}

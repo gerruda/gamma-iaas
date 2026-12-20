@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"gamma-iaas/internal/auth"
 	"gamma-iaas/internal/domain"
@@ -14,6 +15,14 @@ import (
 )
 
 var slugRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$`)
+
+const (
+	// Лимиты пользовательских полей сервиса (гигиена ввода; имя сервиса
+	// попадает в groupContext ИИ-помощника).
+	maxServiceNameLen        = 120
+	maxServiceDescriptionLen = 2000
+	maxServiceURLLen         = 512
+)
 
 func (s *Server) handleListServices(w http.ResponseWriter, r *http.Request, user domain.User, ms []domain.Membership) {
 	groupFilter := r.URL.Query().Get("group")
@@ -78,6 +87,18 @@ func (s *Server) handleCreateService(w http.ResponseWriter, r *http.Request, use
 	req.Slug = strings.TrimSpace(req.Slug)
 	if req.Name == "" || req.Slug == "" || req.GroupID == "" {
 		writeError(w, http.StatusBadRequest, "group_id, name and slug are required")
+		return
+	}
+	if utf8.RuneCountInString(req.Name) > maxServiceNameLen {
+		writeError(w, http.StatusBadRequest, "name is too long")
+		return
+	}
+	if utf8.RuneCountInString(req.Description) > maxServiceDescriptionLen {
+		writeError(w, http.StatusBadRequest, "description is too long")
+		return
+	}
+	if len(req.DocsURL) > maxServiceURLLen || len(req.GrafanaURL) > maxServiceURLLen || len(req.RepoURL) > maxServiceURLLen {
+		writeError(w, http.StatusBadRequest, "url is too long")
 		return
 	}
 	if !slugRe.MatchString(req.Slug) {

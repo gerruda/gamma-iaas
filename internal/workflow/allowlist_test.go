@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"gamma-iaas/internal/domain"
 	"gamma-iaas/internal/store"
 )
 
@@ -28,6 +29,22 @@ func TestCreateRejectsUnknownResourceType(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "неизвестный тип") {
 		t.Fatalf("err = %v, want ошибку про неизвестный тип", err)
+	}
+}
+
+// TestDecodeRequestRejectsUnknownResourceType: при возобновлении операции
+// (Run/Retry) Params повторно проверяются — неизвестный тип не проскочит.
+func TestDecodeRequestRejectsUnknownResourceType(t *testing.T) {
+	reqJSON := `{"group_id":"g-billing","type":"add_resource","service_id":"s-billing-api","resources":[{"type":"firewall","name":"fw"}]}`
+	op := domain.Operation{
+		ID:        "op-x",
+		GroupID:   "g-billing",
+		ServiceID: "s-billing-api",
+		Type:      TypeAddResource,
+		Params:    map[string]any{"request": reqJSON},
+	}
+	if _, err := decodeRequest(op); err == nil || !strings.Contains(err.Error(), "неизвестный тип") {
+		t.Fatalf("decodeRequest(unknown type) err = %v, want ошибку про неизвестный тип", err)
 	}
 }
 

@@ -543,6 +543,14 @@ func TestCreateServiceRBAC(t *testing.T) {
 			t.Fatalf("status=%d body=%s", rr.Code, rr.Body.String())
 		}
 	})
+
+	t.Run("overlong name rejected", func(t *testing.T) {
+		body := `{"group_id":"g-billing","name":"` + strings.Repeat("a", 200) + `","slug":"long-name"}`
+		rr := doReq(srv.Handler(), "POST", "/api/services", body, cookie)
+		if rr.Code != http.StatusBadRequest {
+			t.Fatalf("status=%d, want 400", rr.Code)
+		}
+	})
 }
 
 func TestPagesRender(t *testing.T) {
