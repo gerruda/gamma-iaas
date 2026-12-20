@@ -17,8 +17,14 @@
 
 ```bash
 go run ./cmd/portal
-# HTTP: http://localhost:8080   gRPC: localhost:50051
+# при старте печатается баннер с фактическими адресами:
+#   HTTP : http://127.0.0.1:8080  http://<LAN-IP>:8080
+#   gRPC : 127.0.0.1:50051
 ```
+
+Порты меняются флагами `--http` / `--grpc` (или env `HTTP_ADDR` / `GRPC_ADDR`).
+Если порт занят, портал автоматически берёт следующий свободный и сообщает
+фактический адрес; отключить авто-подбор — `--strict-ports` (подробнее — `docs/08`).
 
 Демо-аккаунты (пароль `demo`): `admin`, `lead-billing`, `dev-billing`,
 `lead-trading`, `dev-trading`.

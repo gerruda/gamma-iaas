@@ -3,10 +3,16 @@ package main
 
 import (
 	"context"
+	"errors"
+	"flag"
 	"fmt"
 	"log"
 	"net"
 	"net/http"
+	"sort"
+	"strconv"
+	"strings"
+	"syscall"
 	"time"
 
 	"gamma-iaas/internal/agent"
@@ -20,8 +26,22 @@ import (
 	"gamma-iaas/internal/workflow"
 )
 
+// portFallbackAttempts — сколько портов подряд пробовать, если выбранный занят.
+const portFallbackAttempts = 20
+
 func main() {
+	httpFlag := flag.String("http", "", "HTTP-адрес (хост:порт); по умолчанию HTTP_ADDR или :8080")
+	grpcFlag := flag.String("grpc", "", "gRPC-адрес (хост:порт); по умолчанию GRPC_ADDR или :50051")
+	strictPorts := flag.Bool("strict-ports", false, "не подбирать другой порт, если выбранный занят (завершиться с ошибкой)")
+	flag.Parse()
+
 	cfg := config.Load()
+	if *httpFlag != "" {
+		cfg.HTTPAddr = *httpFlag
+	}
+	if *grpcFlag != "" {
+		cfg.GRPCAddr = *grpcFlag
+	}
 
 	st, err := buildStore(cfg)
 	if err != nil {
@@ -53,31 +73,172 @@ func main() {
 		},
 	})
 
-	// gRPC-сервер (порт GRPC_ADDR, reflection включён).
-	lis, err := net.Listen("tcp", cfg.GRPCAddr)
-	if err != nil {
-		log.Fatalf("listen grpc %s: %v", cfg.GRPCAddr, err)
+	attempts := portFallbackAttempts
+	if *strictPorts {
+		attempts = 1
 	}
+
+	// gRPC-сервер: занимаем порт (при занятости — следующий свободный).
+	grpcLis, grpcAddr, err := listenWithFallback(cfg.GRPCAddr, attempts)
+	if err != nil {
+		log.Fatalf("не удалось занять gRPC-адрес %s: %v\nУкажите другой: --grpc :50052 (или GRPC_ADDR=:50052)", cfg.GRPCAddr, err)
+	}
+	defer grpcLis.Close()
 	grpcSrv := srv.NewGRPCServer()
 	go func() {
-		log.Printf("gRPC listening on %s", cfg.GRPCAddr)
-		if err := grpcSrv.Serve(lis); err != nil {
+		if err := grpcSrv.Serve(grpcLis); err != nil {
 			log.Fatalf("grpc server: %v", err)
 		}
 	}()
 
+	// HTTP-сервер.
+	httpLis, httpAddr, err := listenWithFallback(cfg.HTTPAddr, attempts)
+	if err != nil {
+		log.Fatalf("не удалось занять HTTP-адрес %s: %v\nУкажите другой: --http :8081 (или HTTP_ADDR=:8081)", cfg.HTTPAddr, err)
+	}
+	defer httpLis.Close()
+
 	httpSrv := &http.Server{
-		Addr:              cfg.HTTPAddr,
 		Handler:           srv.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       120 * time.Second,
 		// WriteTimeout не задаём: SSE-watch etcd — долгоживущий поток.
 	}
 
-	log.Printf("Gamma-IaaS demo portal listening on %s (mode=%s)", cfg.HTTPAddr, cfg.Mode)
-	if err := httpSrv.ListenAndServe(); err != nil {
+	printStartupBanner(cfg.Mode, httpAddr, grpcAddr)
+
+	if err := httpSrv.Serve(httpLis); err != nil {
 		log.Fatalf("http server: %v", err)
 	}
+}
+
+// listenWithFallback занимает addr; если порт занят и attempts > 1 — пробует
+// следующие порты подряд (port+1, port+2, ...). Возвращает listener и
+// фактический адрес host:port (с реальным портом, включая случай :0).
+func listenWithFallback(addr string, attempts int) (net.Listener, string, error) {
+	if attempts < 1 {
+		attempts = 1
+	}
+	host, portStr, err := net.SplitHostPort(addr)
+	if err != nil {
+		return nil, "", fmt.Errorf("некорректный адрес %q: %w", addr, err)
+	}
+	port, err := strconv.Atoi(portStr)
+	if err != nil || port < 0 || port > 65535 {
+		return nil, "", fmt.Errorf("некорректный порт в адресе %q", addr)
+	}
+	for i := 0; i < attempts; i++ {
+		tryPort := port + i
+		if tryPort > 65535 {
+			break
+		}
+		lis, lerr := net.Listen("tcp", net.JoinHostPort(host, strconv.Itoa(tryPort)))
+		if lerr == nil {
+			actualPort := tryPort
+			if tryPort == 0 {
+				if tcp, ok := lis.Addr().(*net.TCPAddr); ok {
+					actualPort = tcp.Port
+				}
+			}
+			actual := net.JoinHostPort(host, strconv.Itoa(actualPort))
+			if i > 0 {
+				log.Printf("адрес %s занят — использую %s", addr, actual)
+			}
+			return lis, actual, nil
+		}
+		if !isAddrInUse(lerr) {
+			return nil, "", lerr
+		}
+		// занят — пробуем следующий порт
+	}
+	return nil, "", fmt.Errorf("порты %d..%d заняты (попробовано %d)", port, port+attempts-1, attempts)
+}
+
+// isAddrInUse сообщает, что ошибка bind связана с занятым адресом.
+func isAddrInUse(err error) bool {
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, syscall.EADDRINUSE) {
+		return true
+	}
+	msg := strings.ToLower(err.Error())
+	return strings.Contains(msg, "address already in use") || strings.Contains(msg, "only one usage of each socket address")
+}
+
+// printStartupBanner печатает адреса, по которым можно подключиться.
+func printStartupBanner(mode, httpAddr, grpcAddr string) {
+	log.Printf("Gamma-IaaS demo portal запущен (mode=%s)", mode)
+	log.Printf("  HTTP : %s", strings.Join(accessURLs("http", httpAddr), "  "))
+	log.Printf("  gRPC : %s", strings.Join(accessTargets(grpcAddr), "  "))
+	log.Printf("  вход : откройте HTTP-адрес → «Быстрый вход» (демо-аккаунты, пароль demo)")
+}
+
+// accessURLs — список URL для подключения по адресу привязки (scheme://host:port).
+func accessURLs(scheme, addr string) []string {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return []string{scheme + "://" + addr}
+	}
+	hosts := accessHosts(host)
+	out := make([]string, 0, len(hosts))
+	for _, h := range hosts {
+		out = append(out, scheme+"://"+net.JoinHostPort(h, port))
+	}
+	return out
+}
+
+// accessTargets — список host:port для подключения (gRPC).
+func accessTargets(addr string) []string {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return []string{addr}
+	}
+	hosts := accessHosts(host)
+	out := make([]string, 0, len(hosts))
+	for _, h := range hosts {
+		out = append(out, net.JoinHostPort(h, port))
+	}
+	return out
+}
+
+// accessHosts: если привязка на все интерфейсы ("" / 0.0.0.0 / ::) — отдаём
+// localhost + все локальные IPv4; иначе — указанный хост.
+func accessHosts(bindHost string) []string {
+	if bindHost != "" && bindHost != "0.0.0.0" && bindHost != "::" {
+		return []string{bindHost}
+	}
+	hosts := []string{"127.0.0.1"}
+	hosts = append(hosts, localIPv4s()...)
+	return hosts
+}
+
+// localIPv4s возвращает локальные не-loopback IPv4-адреса (для лога адресов).
+func localIPv4s() []string {
+	addrs, err := net.InterfaceAddrs()
+	if err != nil {
+		return nil
+	}
+	seen := map[string]bool{}
+	var out []string
+	for _, a := range addrs {
+		ipnet, ok := a.(*net.IPNet)
+		if !ok {
+			continue
+		}
+		ip := ipnet.IP.To4()
+		if ip == nil || ip.IsLoopback() || ip.IsLinkLocalUnicast() {
+			continue
+		}
+		s := ip.String()
+		if seen[s] {
+			continue
+		}
+		seen[s] = true
+		out = append(out, s)
+	}
+	sort.Strings(out)
+	return out
 }
 
 func buildStore(cfg config.Config) (store.Store, error) {

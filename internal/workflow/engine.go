@@ -559,6 +559,9 @@ func (e *Engine) normalizeRequest(req Request) (Request, error) {
 		if spec.Type == "" {
 			return Request{}, fmt.Errorf("workflow: ресурс #%d: пустой тип", i+1)
 		}
+		if !isKnownResourceType(spec.Type) {
+			return Request{}, fmt.Errorf("workflow: ресурс #%d: неизвестный тип %q", i+1, spec.Type)
+		}
 		if spec.Name == "" {
 			spec.Name = defaultResourceName(slug, spec.Type)
 		}
@@ -573,6 +576,20 @@ func (e *Engine) normalizeRequest(req Request) (Request, error) {
 		req.IdempotencyKey = "wf-" + key
 	}
 	return req, nil
+}
+
+// isKnownResourceType — allowlist типов ресурсов, допустимых в запросе
+// workflow: 4 управляемых ресурса + cpu/ram (используются для расчёта VM).
+// Недоверенный вывод LLM не должен протаскивать произвольные типы.
+func isKnownResourceType(rt domain.ResourceType) bool {
+	switch rt {
+	case domain.ResourceCPU, domain.ResourceRAM,
+		domain.ResourcePostgres, domain.ResourceKafka,
+		domain.ResourceRedis, domain.ResourceMemcached:
+		return true
+	default:
+		return false
+	}
 }
 
 // generateServiceID генерирует свободный ID сервиса вида "svc-<12 hex>".

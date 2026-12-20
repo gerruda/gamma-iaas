@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"gamma-iaas/internal/auth"
 	"gamma-iaas/internal/domain"
@@ -20,6 +21,32 @@ import (
 
 // ErrForbidden — пользователь не имеет доступа к группе (не admin и не участник).
 var ErrForbidden = errors.New("agent: forbidden")
+
+const (
+	// maxMessageRunes — максимум символов в сообщении пользователя (защита от
+	// раздувания промпта/злоупотребления).
+	maxMessageRunes = 4000
+	// maxServiceNameRunes — максимум символов в имени сервиса из Intent.
+	maxServiceNameRunes = 64
+	// maxResourcesPerRequest — максимум ресурсов в одном запросе.
+	maxResourcesPerRequest = 10
+)
+
+// sanitizeServiceName нормализует имя сервиса из ответа LLM: убирает управляющие
+// символы, схлопывает пробелы и ограничивает длину. Пустая строка → "".
+func sanitizeServiceName(s string) string {
+	s = strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f {
+			return ' '
+		}
+		return r
+	}, s)
+	s = strings.Join(strings.Fields(s), " ")
+	if utf8.RuneCountInString(s) > maxServiceNameRunes {
+		s = string([]rune(s)[:maxServiceNameRunes])
+	}
+	return strings.TrimSpace(s)
+}
 
 const (
 	defaultWaitTimeout = 10 * time.Second
@@ -109,6 +136,9 @@ func (a *Agent) Handle(ctx context.Context, user domain.User, ms []domain.Member
 	if err := ctx.Err(); err != nil {
 		return Result{}, err
 	}
+	if utf8.RuneCountInString(message) > maxMessageRunes {
+		return Result{}, fmt.Errorf("agent: сообщение слишком длинное (максимум %d символов)", maxMessageRunes)
+	}
 	if !user.IsAdmin && !auth.IsMember(ms, groupID) {
 		return Result{}, fmt.Errorf("%w: пользователь %s не состоит в группе %s", ErrForbidden, user.Login, groupID)
 	}
@@ -193,7 +223,7 @@ func (a *Agent) buildGroupContext(group domain.Group, groupID string) (string, e
 
 // handleCreateService собирает новый сервис и запускает create_service.
 func (a *Agent) handleCreateService(ctx context.Context, user domain.User, group domain.Group, intent llm.Intent) (Result, error) {
-	name := strings.TrimSpace(intent.ServiceName)
+	name := sanitizeServiceName(intent.ServiceName)
 	if name == "" {
 		name = defaultAgentName
 	}
@@ -412,18 +442,22 @@ func buildResources(slug string, in []llm.ResourceRequest) []workflow.ResourceSp
 		if seen[key] {
 			continue
 		}
+		if len(out) >= maxResourcesPerRequest {
+			break
+		}
 		seen[key] = true
 		out = append(out, workflow.ResourceSpec{Type: rt, Name: name})
 	}
 	return out
 }
 
-// normalizeResourceType приводит тип ресурса из LLM к доменному значению;
-// распространённые алиасы (postgres, kafka, memcache, ...) нормализуются.
+// normalizeResourceType приводит тип ресурса из LLM к доменному значению.
+// Строгий allowlist: только 4 управляемых типа ресурсов; распространённые
+// алиасы нормализуются, всё остальное (включая cpu/ram и любые неизвестные
+// строки из LLM) отбрасывается как "" — недоверенный вывод модели не должен
+// протаскивать произвольные типы в workflow.
 func normalizeResourceType(t string) domain.ResourceType {
 	switch strings.ToLower(strings.TrimSpace(t)) {
-	case "":
-		return ""
 	case "postgres", "postgresql", "postgres_db", "pg", "db", "бд":
 		return domain.ResourcePostgres
 	case "kafka", "kafka_topic", "topic", "топик":
@@ -432,12 +466,8 @@ func normalizeResourceType(t string) domain.ResourceType {
 		return domain.ResourceRedis
 	case "memcached", "memcache", "мемкеш":
 		return domain.ResourceMemcached
-	case "cpu":
-		return domain.ResourceCPU
-	case "ram":
-		return domain.ResourceRAM
 	default:
-		return domain.ResourceType(strings.ToLower(strings.TrimSpace(t)))
+		return ""
 	}
 }
 
