@@ -468,35 +468,38 @@
   }
 
   /* ---------- AI assistant chat ---------- */
-  var aiForm = $("#ai-form");
-  var aiSection = $("#ai");
-  if (aiForm && aiSection) {
-    var aiGroupId = aiSection.getAttribute("data-group-id");
-    var aiLogEl = $("#ai-log");
-    var aiInput = $("#ai-input");
+  // Универсальный чат: используется в карточке сервиса (#ai) и на главной (#catalog-ai).
+  var initAIChat = function (opts) {
+    var form = opts.form, logEl = opts.log, input = opts.input, root = opts.root;
+    if (!form || !logEl || !input || !root) return null;
 
-    var aiAdd = function (text, cls) {
+    var add = function (text, cls) {
       var d = document.createElement("div");
       d.className = "ai-msg " + cls;
       d.textContent = text;
-      aiLogEl.appendChild(d);
-      aiLogEl.scrollTop = aiLogEl.scrollHeight;
+      logEl.appendChild(d);
+      logEl.scrollTop = logEl.scrollHeight;
       return d;
     };
 
-    var aiSend = async function (message) {
+    var send = async function (message) {
       message = (message || "").trim();
       if (!message) return;
-      aiAdd(message, "ai-msg-user");
-      aiInput.value = "";
-      var thinking = aiAdd("Думаю…", "ai-msg-bot ai-thinking");
+      var groupId = opts.getGroupId ? await opts.getGroupId() : "";
+      if (!groupId) {
+        add("Не выбрана группа — не могу отправить запрос. Обновите страницу.", "ai-msg-bot ai-error");
+        return;
+      }
+      add(message, "ai-msg-user");
+      input.value = "";
+      var thinking = add("Думаю…", "ai-msg-bot ai-thinking");
       try {
         var res = await jsonFetch("/api/ai/chat", {
           method: "POST",
-          body: JSON.stringify({ group_id: aiGroupId, message: message })
+          body: JSON.stringify({ group_id: groupId, message: message })
         });
         thinking.remove();
-        var bot = aiAdd(res.reply || "Готово.", "ai-msg-bot");
+        var bot = add(res.reply || "Готово.", "ai-msg-bot");
         if (res.operation && res.operation.status === "active") bot.classList.add("ai-result");
         if (res.action === "create_service" && res.operation && res.operation.service_id) {
           var link = document.createElement("a");
@@ -506,6 +509,7 @@
           link.textContent = "Открыть новый сервис →";
           bot.appendChild(document.createElement("br"));
           bot.appendChild(link);
+          if (opts.onServiceCreated) opts.onServiceCreated(res.operation.service_id);
         }
         if (res.action === "add_resource" && res.operation && res.operation.status === "active") {
           var p = document.createElement("div");
@@ -514,20 +518,86 @@
           p.textContent = "Ресурсы сервиса обновятся после перезагрузки страницы.";
           bot.appendChild(p);
         }
+        // Ссылка/примечание могли увеличить высоту сообщения — доскроллим лог вниз.
+        logEl.scrollTop = logEl.scrollHeight;
       } catch (e) {
         thinking.remove();
-        aiAdd("Ошибка: " + e.message, "ai-msg-bot ai-error");
+        add("Ошибка: " + e.message, "ai-msg-bot ai-error");
       }
     };
 
-    aiForm.addEventListener("submit", function (ev) {
+    form.addEventListener("submit", function (ev) {
       ev.preventDefault();
-      aiSend(aiInput.value);
+      send(input.value);
     });
-    $all("[data-ai-preset]").forEach(function (btn) {
+    $all("[data-ai-preset]", root).forEach(function (btn) {
       btn.addEventListener("click", function () {
-        aiSend(btn.getAttribute("data-ai-preset"));
+        send(btn.getAttribute("data-ai-preset"));
       });
     });
+    return { send: send, input: input };
+  };
+
+  // Чат в карточке сервиса: группа берётся из data-group-id.
+  var aiSection = $("#ai");
+  if (aiSection) {
+    initAIChat({
+      root: aiSection,
+      form: $("#ai-form"),
+      log: $("#ai-log"),
+      input: $("#ai-input"),
+      getGroupId: function () { return aiSection.getAttribute("data-group-id") || ""; }
+    });
+  }
+
+  // Чат на главной: группа выбирается из доступных пользователю (кнопка «ИИ-помощник» / блок под шапкой).
+  var catalogAI = $("#catalog-ai");
+  if (catalogAI) {
+    var catalogInput = $("#catalog-ai-input");
+    var groupSelect = $("#catalog-ai-group");
+    initAIChat({
+      root: catalogAI,
+      form: $("#catalog-ai-form"),
+      log: $("#catalog-ai-log"),
+      input: catalogInput,
+      getGroupId: function () {
+        if (groupSelect && groupSelect.value) return groupSelect.value;
+        return catalogAI.getAttribute("data-group-id") || "";
+      },
+      onServiceCreated: function () {
+        var hint = $("#catalog-ai-refresh");
+        if (hint) hint.hidden = false;
+      }
+    });
+    var openBtn = $("#ai-open-btn");
+    if (openBtn) {
+      openBtn.addEventListener("click", function () {
+        catalogAI.scrollIntoView({ behavior: "smooth", block: "start" });
+        if (catalogInput) catalogInput.focus();
+      });
+    }
+    if (groupSelect) {
+      jsonFetch("/api/me").then(function (me) {
+        var groups = (me.groups || []).filter(function (g) { return g.can_manage; });
+        if (!groups.length) {
+          var none = document.createElement("option");
+          none.value = "";
+          none.textContent = "нет доступных групп";
+          groupSelect.appendChild(none);
+          groupSelect.disabled = true;
+          return;
+        }
+        groups.forEach(function (g) {
+          var opt = document.createElement("option");
+          opt.value = g.id;
+          opt.textContent = g.name || g.id;
+          groupSelect.appendChild(opt);
+        });
+        groupSelect.disabled = groups.length < 2;
+        catalogAI.setAttribute("data-group-id", groups[0].id);
+      }).catch(function () {
+        if (catalogInput) catalogInput.placeholder = "Не удалось загрузить группы — обновите страницу";
+      });
+    }
   }
 })();

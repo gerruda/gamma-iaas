@@ -4,10 +4,36 @@
   <section class="hero">
     <div>
       <h1>Каталог сервисов</h1>
-      <p class="muted">Сводка по сервисам и группам. Свои сервисы — управление в один клик; чужие — только просмотр основной карточки.</p>
+      <p class="muted">Сводка по сервисам и группам. Свои сервисы — управление в один клик; чужие — только просмотр основной карточки. Карточка открывается нажатием в любом её месте.</p>
     </div>
     <div class="hero-actions">
+      <button class="btn btn-primary" id="ai-open-btn" type="button">ИИ-помощник</button>
       <button class="btn btn-soft" id="tour-btn" type="button">Обучающий тур</button>
+    </div>
+  </section>
+
+  <section class="panel panel-ai catalog-ai" id="catalog-ai" aria-label="ИИ-помощник">
+    <div class="panel-head">
+      <h3>ИИ-помощник</h3>
+      <div class="ai-group-pick">
+        <label class="muted small" for="catalog-ai-group">Группа:</label>
+        <select id="catalog-ai-group" aria-label="Группа для ИИ-помощника"></select>
+      </div>
+    </div>
+    <div class="ai-chat" id="catalog-ai-chat">
+      <div class="ai-log" id="catalog-ai-log">
+        <div class="ai-msg ai-msg-bot">Опишите, что нужно: «нужен новый сервис с постгресом» или «добавь billing-api memcached». Помощник сам выделит IP, поднимет ВМ и подготовит ресурсы.</div>
+      </div>
+      <form class="ai-form" id="catalog-ai-form">
+        <input id="catalog-ai-input" type="text" placeholder="Например: нужен новый сервис с постгресом" autocomplete="off">
+        <button class="btn btn-primary" type="submit">Отправить</button>
+      </form>
+      <div class="ai-presets">
+        <button class="btn btn-soft btn-sm" type="button" data-ai-preset="нужен новый сервис с постгресом">+ сервис с Postgres</button>
+        <button class="btn btn-soft btn-sm" type="button" data-ai-preset="нужен новый сервис payments с postgres и redis">+ сервис payments</button>
+        <button class="btn btn-soft btn-sm" type="button" data-ai-preset="добавь billing-api memcached">+ memcached к billing-api</button>
+      </div>
+      <p class="muted small" id="catalog-ai-refresh" hidden>Сервис создан — обновите страницу, чтобы он появился в каталоге ниже.</p>
     </div>
   </section>
 

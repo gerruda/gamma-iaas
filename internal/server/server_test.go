@@ -563,9 +563,23 @@ func TestPagesRender(t *testing.T) {
 			t.Fatalf("status=%d body=%s", rr.Code, rr.Body.String())
 		}
 		body := rr.Body.String()
-		for _, want := range []string{"billing-api", "trading-matching", "моя группа", "чужая группа", "Обучающий тур"} {
+		for _, want := range []string{
+			"billing-api", "trading-matching", "моя группа", "чужая группа", "Обучающий тур",
+			"catalog-ai", "ai-open-btn", "catalog-ai-group", `data-ai-preset="добавь billing-api memcached"`,
+		} {
 			if !strings.Contains(body, want) {
 				t.Errorf("catalog page missing %q", want)
+			}
+		}
+		// Вся карточка кликабельна: растянутая ссылка на каждый сервис
+		// (в тестовой фикстуре 2 сервиса: billing-api и trading-matching).
+		if got := strings.Count(body, `class="card-link"`); got != 2 {
+			t.Errorf(`catalog page: card-link count = %d, want 2`, got)
+		}
+		// Прямая кнопка «Открыть»/«Карточка» больше не нужна — карточка кликабельна целиком.
+		for _, old := range []string{`class="btn btn-primary btn-sm" href="/services/`, `>Карточка</a>`} {
+			if strings.Contains(body, old) {
+				t.Errorf("catalog page must not contain old open button %q", old)
 			}
 		}
 	})
@@ -576,7 +590,7 @@ func TestPagesRender(t *testing.T) {
 			t.Fatalf("status=%d body=%s", rr.Code, rr.Body.String())
 		}
 		body := rr.Body.String()
-		for _, want := range []string{"Ресурсы", "etcd", "ИИ-помощник", "billing-db", "billing-api-0"} {
+		for _, want := range []string{"Ресурсы", "etcd", "ИИ-помощник", "billing-db", "billing-api-0", `data-ai-preset="добавь billing-api memcached"`} {
 			if !strings.Contains(body, want) {
 				t.Errorf("own service page missing %q", want)
 			}

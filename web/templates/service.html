@@ -91,8 +91,8 @@
         </form>
         <div class="ai-presets">
           <button class="btn btn-soft btn-sm" type="button" data-ai-preset="нужен новый сервис с постгресом">+ сервис с Postgres</button>
-          <button class="btn btn-soft btn-sm" type="button" data-ai-preset="добавь memcached">+ memcached</button>
-          <button class="btn btn-soft btn-sm" type="button" data-ai-preset="добавь redis">+ Redis</button>
+          <button class="btn btn-soft btn-sm" type="button" data-ai-preset="добавь {{.Service.Slug}} memcached">+ memcached</button>
+          <button class="btn btn-soft btn-sm" type="button" data-ai-preset="добавь {{.Service.Slug}} redis">+ Redis</button>
         </div>
       </div>
     </section>

@@ -34,6 +34,7 @@
 
 {{define "service_card"}}
 <article class="card {{if .Access.CanManage}}card-own{{else}}card-foreign{{end}}" data-service-id="{{.ID}}">
+  <a class="card-link" href="/services/{{.ID}}" aria-label="Открыть карточку «{{.Name}}»"></a>
   <div class="card-top">
     <a class="card-title" href="/services/{{.ID}}">{{.Name}}</a>
     <span class="badge status-{{.Status}}">{{.Status}}</span>
@@ -44,15 +45,13 @@
     {{if not .Access.CanManage}}<span class="badge badge-muted">только просмотр</span>{{end}}
     {{if .ProtoFiles}}<span class="badge badge-muted">gRPC</span>{{end}}
   </div>
+  {{if .Access.CanManage}}
   <div class="card-actions">
-    {{if .Access.CanManage}}
-      <a class="btn btn-primary btn-sm" href="/services/{{.ID}}">Открыть</a>
-      <a class="btn btn-soft btn-sm" href="/services/{{.ID}}#etcd">etcd</a>
-      <a class="btn btn-soft btn-sm" href="/services/{{.ID}}#resources">Ресурсы</a>
-      <a class="btn btn-soft btn-sm" href="/services/{{.ID}}#logs">Логи</a>
-    {{else}}
-      <a class="btn btn-soft btn-sm" href="/services/{{.ID}}">Карточка</a>
-    {{end}}
+    <a class="btn btn-soft btn-sm" href="/services/{{.ID}}#etcd">etcd</a>
+    <a class="btn btn-soft btn-sm" href="/services/{{.ID}}#resources">Ресурсы</a>
+    <a class="btn btn-soft btn-sm" href="/services/{{.ID}}#logs">Логи</a>
+    <a class="btn btn-soft btn-sm" href="/services/{{.ID}}#ai">ИИ-помощник</a>
   </div>
+  {{end}}
 </article>
 {{end}}

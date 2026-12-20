@@ -61,6 +61,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .container { max-width: 1120px; margin: 0 auto; padding: 24px 20px 64px; }
 .hero { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin: 8px 0 20px; }
 .hero h1 { margin: 0 0 6px; font-size: 26px; }
+.hero-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .muted { color: var(--muted); }
 .small { font-size: 12.5px; }
 
@@ -113,6 +114,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .group-head h2 { margin: 0; font-size: 18px; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
 .card {
+  position: relative;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -121,15 +123,21 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
   display: flex;
   flex-direction: column;
   gap: 8px;
+  cursor: pointer;
+  transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease;
 }
+.card:hover { border-color: #c7ccd4; box-shadow: 0 6px 18px rgba(16, 20, 28, .10); transform: translateY(-1px); }
+.card:focus-within { border-color: #c7ccd4; }
 .card-own { border-top: 3px solid var(--accent); }
 .card-foreign { border-top: 3px solid #cfd4dc; }
+/* растянутая ссылка: кликабельна вся карточка */
+.card-link { position: absolute; inset: 0; z-index: 1; border-radius: inherit; }
 .card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .card-title { font-weight: 700; font-size: 16px; text-decoration: none; }
 .card-title:hover { color: var(--accent); }
 .card-desc { margin: 0; color: #4b5563; font-size: 13.5px; min-height: 38px; }
 .card-meta { display: flex; flex-wrap: wrap; gap: 6px; }
-.card-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 6px; }
+.card-actions { position: relative; z-index: 2; display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 6px; }
 
 /* service page */
 .backlink { display: inline-block; margin-bottom: 12px; color: var(--muted); text-decoration: none; font-size: 14px; }
@@ -151,6 +159,13 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
 .panel-head h3 { margin: 0; font-size: 16px; }
+
+/* ИИ-помощник на главной */
+.catalog-ai { margin-bottom: 20px; }
+.catalog-ai .ai-log { max-height: 280px; }
+.ai-group-pick { display: flex; align-items: center; gap: 8px; }
+.ai-group-pick select { padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; font-family: inherit; background: #fff; color: var(--ink); }
+#catalog-ai-refresh { margin: 0; }
 
 .table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .table th { text-align: left; color: var(--muted); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line); }
