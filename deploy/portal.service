@@ -1,15 +1,22 @@
 [Unit]
 Description=Gamma-IaaS demo portal
-After=network.target
+After=network-online.target
+Wants=network-online.target
 
 [Service]
 Type=simple
 User=gamma
+Group=gamma
 WorkingDirectory=/opt/gamma-iaas
 EnvironmentFile=/opt/gamma-iaas/.env
-ExecStart=/opt/gamma-iaas/bin/portal
+ExecStart=/opt/gamma-iaas/portal
 Restart=on-failure
 RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+MemoryMax=256M
 
 [Install]
 WantedBy=multi-user.target
