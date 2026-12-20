@@ -737,6 +737,9 @@ func TestHandleWaitTimeout(t *testing.T) {
 	if !strings.HasPrefix(res.Reply, "Создаю сервис") {
 		t.Fatalf("Reply = %q, want начинается с «Создаю сервис»", res.Reply)
 	}
+	// Усиление инварианта: при незавершённой операции в ответе нет выдуманных
+	// адресов/ручек/ссылок (подробные сценарии — scenario_test.go).
+	assertNoInfraClaims(t, res.Reply)
 }
 
 func TestHandleOperationErrorStatus(t *testing.T) {
@@ -765,6 +768,8 @@ func TestHandleOperationErrorStatus(t *testing.T) {
 			t.Errorf("Reply не содержит %q:\n%s", want, res.Reply)
 		}
 	}
+	// Усиление инварианта: у error-операции в ответе нет обещаний инфраструктуры.
+	assertNoInfraClaims(t, res.Reply)
 }
 
 func TestHandleSubmitError(t *testing.T) {
@@ -816,6 +821,8 @@ func TestHandleContextCanceledDuringWait(t *testing.T) {
 	if res.Operation == nil || res.Operation.ID != "op-slow-ctx" {
 		t.Fatalf("Result.Operation = %+v", res.Operation)
 	}
+	// Усиление инварианта: отмена ожидания не добавляет обещаний инфраструктуры.
+	assertNoInfraClaims(t, res.Reply)
 }
 
 // --- 9. Дефолты и nil-зависимости ---

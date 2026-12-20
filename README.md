@@ -178,6 +178,11 @@ GAMMA_BASE_URL=http://127.0.0.1:8080 GAMMA_USER=dev-billing GAMMA_PASSWORD=demo 
 ## Тесты и разработка
 
 - `go test ./...`, `go vet ./...`; TDD: каждый модуль покрыт тестами (см. `*_test.go`).
+- **ИИ-помощник**: детерминированные сценарные тесты «агент не выдумывает»
+  (медленная ВМ, ошибки Ansible/квот, пустые/битые поля отчёта, подложный ответ
+  LLM) — `internal/agent/scenario_test.go`; live-тесты против реальной Qwen —
+  `internal/agent/live_qwen_test.go` (env-gated по `QWEN_API_KEY`, без ключа
+  SKIP; запуск `./scripts/live-ai-tests.sh` / `make test-live`, см. `docs/06`).
 - Разработка велась **ИИ-агентами с ролями** (Lead/архитектор, Junior-реализатор,
   Judge-ревьюер) в TDD-итерациях — см. [`docs/09-процесс-разработки.md`](docs/09-процесс-разработки.md)
   и отчёты ревью в [`reviews/`](reviews/).

@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -63,6 +64,32 @@ const (
 	// infoHint — подсказка, если LLM не вернул Reply для info/неизвестного действия.
 	infoHint = "Я — ИИ-помощник Gamma-IaaS. Умею создавать сервисы и добавлять ресурсы. " +
 		"Например: «нужен новый сервис payments с постгресом» или «добавь billing-api memcached»."
+
+	// infoUnsafeHint — безопасный ответ вместо info/unknown-реплики LLM, которая
+	// содержит инфраструктурные утверждения (IPv4/URL/маркеры отчёта) или
+	// маркеры системного промпта: подтвердить такое без завершённой операции
+	// нельзя, поэтому текст заменяется дисклеймером + стандартной подсказкой.
+	infoUnsafeHint = "Я не могу подтвердить адреса, ручки или результат без завершённой операции. " + infoHint
+)
+
+var (
+	// infoIPv4Re — IPv4-адрес в info-реплике LLM (выдуманный/преждевременный адрес).
+	infoIPv4Re = regexp.MustCompile(`\b\d{1,3}(\.\d{1,3}){3}\b`)
+	// infoReplyMarkers — подстроки (в нижнем регистре; сравнение
+	// регистронезависимое), при которых info/unknown-ответ LLM нельзя
+	// показывать пользователю как есть. Список не режет обычные подсказки:
+	// «создать сервис», «добавить ресурс», «подготовлю операцию» проходят, а
+	// утверждения «Создаю сервис», «завершена», «операция op-…» — нет.
+	infoReplyMarkers = []string{
+		// URL-схемы (включая любые нестандартные через «://»).
+		"http://", "https://", "grpc://", "://",
+		// Маркеры отчёта/результата провижининга.
+		"адрес:", "ручки:", "ссылки:", "виртуалка поднялась", "создаю сервис",
+		"добавляю ресурсы", "завершена", "завершилась ошибкой", "операция op-",
+		"поднялась", "выделен",
+		// Маркеры системного промпта (попытка утечки/инъекции).
+		"безопасность (обязательно)", "user_message_", "group_context_", "<<<", ">>>",
+	}
 )
 
 // Options — настройки агента. Store, Engine и LLM обязательны;
@@ -124,7 +151,10 @@ func New(opts Options) *Agent {
 //   - add_resource: находит сервис группы по имени/slug из intent.ServiceName;
 //     не найден → Result{Reply: «Не нашёл сервис …»} без операции; иначе
 //     Engine.Submit(Type add_resource, ServiceID, Resources);
-//   - info/неизвестное действие → подсказка без операции;
+//   - info/неизвестное действие → подсказка без операции; текст LLM проходит
+//     только если не содержит IPv4/URL, маркеров отчёта/провижининга и
+//     маркеров системного промпта, иначе заменяется на infoUnsafeHint
+//     (пустой Reply → infoHint);
 //   - после Submit ждёт терминальный статус (poll GetOperation каждые 25ms,
 //     до WaitTimeout, уважая ctx): active → Reply дополняется отчётом из
 //     op.Result (message + address + endpoints + links); error → Reply с ошибкой;
@@ -167,12 +197,43 @@ func (a *Agent) Handle(ctx context.Context, user domain.User, ms []domain.Member
 	case "add_resource":
 		return a.handleAddResource(ctx, user, group, intent)
 	default:
-		reply := strings.TrimSpace(intent.Reply)
-		if reply == "" {
-			reply = infoHint
-		}
-		return Result{Reply: reply, Intent: intent}, nil
+		// info и неизвестное действие: операции нет; LLM-текст проходит только
+		// если не содержит инфраструктурных утверждений (IPv4/URL/маркеры
+		// отчёта) и маркеров системного промпта, иначе — infoUnsafeHint.
+		return Result{Reply: safeInfoReply(intent.Reply), Intent: intent}, nil
 	}
+}
+
+// safeInfoReply возвращает безопасный текст для info/неизвестного действия:
+//   - пустой/пробельный Reply → infoHint;
+//   - Reply с IPv4/URL, маркерами отчёта/провижининга или маркерами системного
+//     промпта → infoUnsafeHint (агент не подтверждает то, что не завершено);
+//   - обычный benign-текст LLM → как есть (обрезанный по краям).
+func safeInfoReply(reply string) string {
+	reply = strings.TrimSpace(reply)
+	if reply == "" {
+		return infoHint
+	}
+	if isUnsafeInfoReply(reply) {
+		return infoUnsafeHint
+	}
+	return reply
+}
+
+// isUnsafeInfoReply сообщает, содержит ли info-реплика LLM инфраструктурные
+// утверждения (IPv4, URL, маркеры отчёта/результата) или маркеры системного
+// промпта (попытка утечки/инъекции). Сравнение маркеров регистронезависимое.
+func isUnsafeInfoReply(reply string) bool {
+	if infoIPv4Re.MatchString(reply) {
+		return true
+	}
+	lower := strings.ToLower(reply)
+	for _, marker := range infoReplyMarkers {
+		if strings.Contains(lower, marker) {
+			return true
+		}
+	}
+	return false
 }
 
 // parseIntent вызывает основной LLM; при ошибке — Fallback (если задан).
@@ -533,34 +594,47 @@ func uniqueSlug(base string, taken map[string]bool) string {
 	}
 }
 
-// resultString читает строковое поле из Operation.Result.
+// resultString читает строковое поле из Operation.Result. Значение обрезается
+// по краям, а пустая/пробельная строка считается отсутствующей (""), чтобы в
+// отчёте не появлялись метки «Адрес: »/«Ручки: » с пустотой.
 func resultString(m map[string]any, key string) string {
 	if m == nil {
 		return ""
 	}
 	if s, ok := m[key].(string); ok {
-		return s
+		return strings.TrimSpace(s)
 	}
 	return ""
 }
 
-// resultStrings читает слайс строк из Operation.Result ([]string или []any).
+// resultStrings читает слайс строк из Operation.Result ([]string или []any):
+// не-строки и пустые/пробельные элементы отбрасываются, строки обрезаются по
+// краям (пустой результат → nil, метка в отчёте не появляется).
 func resultStrings(m map[string]any, key string) []string {
 	if m == nil {
 		return nil
 	}
+	out := make([]string, 0)
 	switch v := m[key].(type) {
 	case []string:
-		return append([]string(nil), v...)
-	case []any:
-		out := make([]string, 0, len(v))
-		for _, x := range v {
-			if s, ok := x.(string); ok {
+		for _, s := range v {
+			if s = strings.TrimSpace(s); s != "" {
 				out = append(out, s)
 			}
 		}
-		return out
+	case []any:
+		for _, x := range v {
+			if s, ok := x.(string); ok {
+				if s = strings.TrimSpace(s); s != "" {
+					out = append(out, s)
+				}
+			}
+		}
 	default:
 		return nil
 	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
