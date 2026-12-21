@@ -90,9 +90,12 @@ go run ./cmd/portal
 - **Обучающий тур** (onboarding) — интерактивный сценарий знакомства с порталом.
 - **Наблюдаемость**: Prometheus `/metrics` (HTTP-метрики с меткой `route` —
   нормализованный маршрут, операции по типам/статусам), дашборд Grafana
-  «Gamma-IaaS — demo» на VPS (через SSH-туннель: запросы по маршрутам/кодам,
-  p95, AI-чаты, операции, активность за час), ссылки на Grafana/доки в карточках,
-  аудит действий. Подробности — [`deploy/monitoring/README.md`](deploy/monitoring/README.md).
+  «Gamma-IaaS — demo» (запросы по маршрутам/кодам, p95, AI-чаты, операции,
+  активность за час), **access-log** в `/var/log/gamma-iaas/portal.log` (IP,
+  метод, точный путь, статус, пользователь, UA — видно 404/сканеров и заходы;
+  ротация `deploy/logrotate/gamma-iaas`), ссылки на Grafana/доки в карточках,
+  аудит действий. Подробности —
+  [`deploy/monitoring/README.md`](deploy/monitoring/README.md) и `docs/08`.
 
 ## Архитектура (кратко)
 

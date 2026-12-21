@@ -1,0 +1,11 @@
+# Ротация логов портала Gamma-IaaS (startup + access-log).
+# Установка: cp deploy/logrotate/gamma-iaas /etc/logrotate.d/gamma-iaas
+/var/log/gamma-iaas/portal.log {
+    weekly
+    rotate 8
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+}

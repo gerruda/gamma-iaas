@@ -17,6 +17,13 @@ ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
 MemoryMax=256M
+# Логи (startup + access-log) — в файл: /var/log/gamma-iaas/portal.log.
+# journald на VPS работает в runtime-режиме, а файл переживает перезагрузку
+# (ротация — deploy/logrotate/gamma-iaas).
+LogsDirectory=gamma-iaas
+LogsDirectoryMode=0750
+StandardOutput=append:/var/log/gamma-iaas/portal.log
+StandardError=append:/var/log/gamma-iaas/portal.log
 
 [Install]
 WantedBy=multi-user.target

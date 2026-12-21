@@ -34,7 +34,13 @@ type Server struct {
 	engine workflow.Runner
 	// aiChat — ИИ-помощник (nil → /api/ai/chat и gRPC AiService возвращают 503/Unimplemented).
 	aiChat AIChatFunc
+	// logAccessf — приёмник access-log (по умолчанию log.Printf → stderr/journald;
+	// подменяется в тестах).
+	logAccessf func(format string, args ...any)
 }
+
+// defaultAccessLogf — приёмник access-log по умолчанию.
+var defaultAccessLogf = log.Printf
 
 // AIChatResult — ответ ИИ-помощника для HTTP/gRPC.
 type AIChatResult struct {
@@ -76,16 +82,18 @@ func New(opts Options) *Server {
 		mux:      http.NewServeMux(),
 		staticFS: http.StripPrefix("/static/", http.FileServer(http.FS(sub))),
 
-		engine: opts.Engine,
-		aiChat: opts.AIChat,
+		engine:     opts.Engine,
+		aiChat:     opts.AIChat,
+		logAccessf: defaultAccessLogf,
 	}
 	s.metrics = metrics.New(opts.Store)
 	s.routes()
 	return s
 }
 
-// Handler возвращает http.Handler для сервера (с Prometheus-метриками).
-func (s *Server) Handler() http.Handler { return s.metrics.Wrap(s.mux) }
+// Handler возвращает http.Handler для сервера: access-log (внешний) →
+// Prometheus-метрики → mux.
+func (s *Server) Handler() http.Handler { return s.accessLogMiddleware(s.metrics.Wrap(s.mux)) }
 
 func (s *Server) routes() {
 	m := s.mux
