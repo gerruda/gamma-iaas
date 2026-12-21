@@ -75,8 +75,8 @@ func TestNewWithStoreAndHandler(t *testing.T) {
 		"# TYPE gamma_http_requests_total counter",
 		"# HELP gamma_http_request_duration_seconds",
 		"# TYPE gamma_http_request_duration_seconds histogram",
-		`gamma_http_requests_total{code="200",method="GET"} 1`,
-		`gamma_http_request_duration_seconds_count{method="GET"} 1`,
+		`gamma_http_requests_total{code="200",method="GET",route="/"} 1`,
+		`gamma_http_request_duration_seconds_count{method="GET",route="/"} 1`,
 		`gamma_operations{status="active",type="create_service"} 3`,
 	} {
 		wantMetric(t, body, want)
@@ -109,7 +109,7 @@ func TestNewWithNilStore(t *testing.T) {
 	for _, want := range []string{
 		"# HELP gamma_http_requests_total",
 		"# TYPE gamma_http_requests_total counter",
-		`gamma_http_requests_total{code="200",method="GET"} 1`,
+		`gamma_http_requests_total{code="200",method="GET",route="/"} 1`,
 	} {
 		wantMetric(t, body, want)
 	}
@@ -171,17 +171,62 @@ func TestWrapCountsMethodAndStatus(t *testing.T) {
 
 	body := scrape(t, m)
 	for _, want := range []string{
-		`gamma_http_requests_total{code="200",method="GET"} 2`,
-		`gamma_http_requests_total{code="404",method="GET"} 1`,
-		`gamma_http_requests_total{code="201",method="POST"} 2`,
-		`gamma_http_requests_total{code="204",method="DELETE"} 1`,
-		`gamma_http_requests_total{code="500",method="PUT"} 1`,
-		`gamma_http_request_duration_seconds_count{method="GET"} 3`,
-		`gamma_http_request_duration_seconds_count{method="POST"} 2`,
-		`gamma_http_request_duration_seconds_count{method="DELETE"} 1`,
-		`gamma_http_request_duration_seconds_count{method="PUT"} 1`,
+		`gamma_http_requests_total{code="200",method="GET",route="other"} 2`,
+		`gamma_http_requests_total{code="404",method="GET",route="other"} 1`,
+		`gamma_http_requests_total{code="201",method="POST",route="other"} 2`,
+		`gamma_http_requests_total{code="204",method="DELETE",route="other"} 1`,
+		`gamma_http_requests_total{code="500",method="PUT",route="other"} 1`,
+		`gamma_http_request_duration_seconds_count{method="GET",route="other"} 3`,
+		`gamma_http_request_duration_seconds_count{method="POST",route="other"} 2`,
+		`gamma_http_request_duration_seconds_count{method="DELETE",route="other"} 1`,
+		`gamma_http_request_duration_seconds_count{method="PUT",route="other"} 1`,
 	} {
 		wantMetric(t, body, want)
+	}
+}
+
+// TestNormalizeRoute — нормализация маршрутов для метки route: ID/ключи
+// сворачиваются в {id}/{key}, статика — в /static/*, неизвестное — "other".
+func TestNormalizeRoute(t *testing.T) {
+	cases := map[string]string{
+		"/":                                "/",
+		"/login":                           "/login",
+		"/healthz":                         "/healthz",
+		"/metrics":                         "/metrics",
+		"/static/app.js":                   "/static/*",
+		"/static/style.css":                "/static/*",
+		"/static/favicon.svg":              "/static/*",
+		"/services/svc-billing":            "/services/{id}",
+		"/services/s-billing-api":          "/services/{id}",
+		"/api/login":                       "/api/login",
+		"/api/logout":                      "/api/logout",
+		"/api/me":                          "/api/me",
+		"/api/groups":                      "/api/groups",
+		"/api/services":                    "/api/services",
+		"/api/services/s-billing-api":      "/api/services/{id}",
+		"/api/services/s-billing-api/etcd": "/api/services/{id}/etcd",
+		"/api/services/s-billing-api/etcd/log.level": "/api/services/{id}/etcd/{key}",
+		"/api/services/s-billing-api/etcd/watch":     "/api/services/{id}/etcd/watch",
+		"/api/services/s-billing-api/resources":      "/api/services/{id}/resources",
+		"/api/resources/res-1":                       "/api/resources/{id}",
+		"/api/pods/s-billing-api-0/logs":             "/api/pods/{id}/logs",
+		"/api/operations":                            "/api/operations",
+		"/api/operations/op-123":                     "/api/operations/{id}",
+		"/api/operations/op-123/retry":               "/api/operations/{id}/retry",
+		"/api/ai/chat":                               "/api/ai/chat",
+		"/api/reconcile":                             "/api/reconcile",
+		"/api/onboarding":                            "/api/onboarding",
+		"/wp-login.php":                              "other",
+		"/api/unknown/thing":                         "other",
+		"/services/a/b":                              "other",
+		"/api/services/s-billing-api/unknown":        "other",
+		"/api/pods/p1/other":                         "other",
+		"/api/operations/op-1/other":                 "other",
+	}
+	for path, want := range cases {
+		if got := normalizeRoute(path); got != want {
+			t.Errorf("normalizeRoute(%q) = %q, want %q", path, got, want)
+		}
 	}
 }
 
@@ -277,8 +322,8 @@ func TestStatusRecorderFlusher(t *testing.T) {
 		if ct := rr.Header().Get("Content-Type"); ct != "text/event-stream" {
 			t.Fatalf("Content-Type = %q, want text/event-stream", ct)
 		}
-		// Запрос учтён в метриках.
-		wantMetric(t, scrape(t, m), `gamma_http_requests_total{code="200",method="GET"} 1`)
+		// Запрос учтён в метриках (SSE-watch — отдельный маршрут).
+		wantMetric(t, scrape(t, m), `gamma_http_requests_total{code="200",method="GET",route="/api/services/{id}/etcd/watch"} 1`)
 	})
 }
 

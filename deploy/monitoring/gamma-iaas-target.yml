@@ -1,0 +1,8 @@
+# Gamma-IaaS demo portal: HTTP API + /metrics на 127.0.0.1:8080.
+# Положить в /root/monitoring/prometheus/targets/ (file_sd, подхватывается за 30 s).
+# Порт 8080 ранее занимал volna (не запущен) — таргет переназначен на портал.
+- targets: ["127.0.0.1:8080"]
+  labels:
+    bot: gamma-iaas
+    project: gamma-iaas
+    env: demo

@@ -88,8 +88,11 @@ go run ./cmd/portal
   HTTP (`/mcp`), тот же RBAC/квоты через REST API — для Claude Desktop/Cursor и др.
   ([`docs/10-mcp.md`](docs/10-mcp.md)).
 - **Обучающий тур** (onboarding) — интерактивный сценарий знакомства с порталом.
-- **Наблюдаемость**: Prometheus `/metrics` (HTTP-метрики, операции по типам/статусам),
-  ссылки на Grafana/доки в карточках, аудит действий.
+- **Наблюдаемость**: Prometheus `/metrics` (HTTP-метрики с меткой `route` —
+  нормализованный маршрут, операции по типам/статусам), дашборд Grafana
+  «Gamma-IaaS — demo» на VPS (через SSH-туннель: запросы по маршрутам/кодам,
+  p95, AI-чаты, операции, активность за час), ссылки на Grafana/доки в карточках,
+  аудит действий. Подробности — [`deploy/monitoring/README.md`](deploy/monitoring/README.md).
 
 ## Архитектура (кратко)
 
